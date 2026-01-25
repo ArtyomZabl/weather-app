@@ -19,8 +19,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,13 @@ import com.example.android.weatherapp.ui.theme.WeatherAppTheme
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.scalars.ScalarsConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Query
 
 private var locationText by mutableStateOf("Нажмите кнопку для получения координат")
 private var latitude by mutableStateOf(0.0)
@@ -42,7 +51,6 @@ private var longitude by mutableStateOf(0.0)
 
 class MainActivity : ComponentActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
-
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -102,7 +110,9 @@ class MainActivity : ComponentActivity() {
             fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
             .addOnSuccessListener { location ->
                 if (location != null) {
-                    updateState(location.latitude, location.longitude)
+                    latitude = location.latitude
+                    longitude = location.longitude
+                    locationText = "Данные получены!"
                 } else {
                     locationText = "Не удалось получить GPS данные"
                 }
@@ -111,20 +121,12 @@ class MainActivity : ComponentActivity() {
             locationText = "Ошибка прав доступа"
         }
     }
-
-
 }
 
-private fun updateState(lat: Double, lon: Double) {
-    latitude = lat
-    longitude = lon
-    locationText = "Данные получены!"
-    // Вот здесь можно вызвать ваш getRespond(lat, lon)
-    Log.d("MyLog", "Координаты: $lat, $lon")
-}
 
 @Composable
 fun Greeting(name: String, latitude: String, longitude: String) {
+    val state = remember { mutableStateOf("Unknow") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -137,7 +139,7 @@ fun Greeting(name: String, latitude: String, longitude: String) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "$name\nШирота: $latitude\nДолгота: $longitude",
+                text = "Температура ${state.value}",
                 fontSize = 18.sp,
                 lineHeight = 24.sp
             )
@@ -152,7 +154,7 @@ fun Greeting(name: String, latitude: String, longitude: String) {
             Button(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    getRespond(latitude = latitude.toString(), longitude = longitude.toString())
+                    getRespond(latitude = latitude, longitude = longitude, state = state)
                 },
             ) {
                 Text(
@@ -170,10 +172,47 @@ fun Greeting(name: String, latitude: String, longitude: String) {
 
 }
 
-fun getRespond(latitude: String, longitude: String) {
-    val url = "https://api.openweathermap.org/data/2.5/weather?" +
-            "lat=$latitude&lon=$longitude&appid=${Constance.API_KEY}"
+val retrofit = Retrofit.Builder()
+    .addConverterFactory(ScalarsConverterFactory.create())
+    .baseUrl("https://api.openweathermap.org/")
+    .build()
+
+
+interface WeatherApiService {
+    @GET("data/2.5/weather")
+    fun getTemp(
+        @Query("lat") lat: String,
+        @Query("lon") lon: String,
+        @Query("appid") appid: String,
+        @Query("units") units: String = "metric"
+    ): Call<String>
 }
+
+object WeatherApi {
+    val retrofitService: WeatherApiService by lazy {
+        retrofit.create(WeatherApiService::class.java)
+    }
+}
+
+fun getRespond(latitude: String, longitude: String, state: MutableState<String>) {
+    WeatherApi.retrofitService.getTemp(latitude, longitude, Constance.API_KEY)
+        .enqueue(object : Callback<String> {
+            override fun onResponse(call: Call<String>, response: Response<String>) {
+                if (response.isSuccessful) {
+                    Log.d("Retrofit", "Success: ${response.body()}")
+                    state.value = response.body().toString()
+                } else {
+                    Log.e("Retrofit", "Error: ${response.code()}")
+                }
+            }
+
+            override fun onFailure(call: Call<String>, t: Throwable) {
+                Log.e("Retrofit", "Failure: ${t.message}")
+            }
+        })
+}
+
+
 
 
 @Preview(showBackground = true)
