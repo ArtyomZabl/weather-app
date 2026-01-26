@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.android.weatherapp.screens.MainScreen
 import com.example.android.weatherapp.ui.theme.WeatherAppTheme
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
@@ -70,7 +71,13 @@ class MainActivity : ComponentActivity() {
         checkPermissionsAndGetLocation()
         enableEdgeToEdge()
         setContent {
-            WeatherAppTheme {
+            Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Box(modifier = Modifier.padding(innerPadding)) {
+                    MainScreen()
+                }
+            }
+
+            /*WeatherAppTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         Greeting(
@@ -81,7 +88,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                 }
-            }
+            }*/
         }
     }
 
@@ -108,15 +115,15 @@ class MainActivity : ComponentActivity() {
     private fun getLastLocation() {
         try {
             fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-            .addOnSuccessListener { location ->
-                if (location != null) {
-                    latitude = location.latitude
-                    longitude = location.longitude
-                    locationText = "Данные получены!"
-                } else {
-                    locationText = "Не удалось получить GPS данные"
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        latitude = location.latitude
+                        longitude = location.longitude
+                        locationText = "Данные получены!"
+                    } else {
+                        locationText = "Не удалось получить GPS данные"
+                    }
                 }
-            }
         } catch (e: SecurityException) {
             locationText = "Ошибка прав доступа"
         }
@@ -184,7 +191,8 @@ interface WeatherApiService {
         @Query("lat") lat: String,
         @Query("lon") lon: String,
         @Query("appid") appid: String,
-        @Query("units") units: String = "metric"
+        @Query("units") units: String = "metric",
+        @Query("lang") lang: String = "ru"
     ): Call<String>
 }
 
@@ -211,8 +219,6 @@ fun getRespond(latitude: String, longitude: String, state: MutableState<String>)
             }
         })
 }
-
-
 
 
 @Preview(showBackground = true)
