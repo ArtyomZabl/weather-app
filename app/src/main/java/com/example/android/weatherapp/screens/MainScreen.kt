@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CardElevation
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -60,9 +65,53 @@ fun MainScreen () {
                     AsyncImage(
                         model = "https://openweathermap.org/img/wn/11d@2x.png",
                         contentDescription = "Weather icon",
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(35.dp)
 
                     )
+                }
+                Text(
+                    text = "Tiraspol",
+                    color = Color.White,
+                    fontSize = 24.sp
+                )
+                Text(
+                    text = "2ºC",
+                    color = Color.White,
+                    fontSize = 65.sp
+                )
+                Text(
+                    text = "Cloudy",
+                    color = Color.White,
+                    fontSize = 16.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = {
+
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = Color.White)
+                    }
+                    Text(
+                        text = "-2ºC/4ºC",
+                        color = Color.White,
+                        fontSize = 16.sp
+                    )
+                    IconButton(
+                        onClick = {
+
+                        }
+                    ) {
+                        Icon(imageVector = Icons.Default.Refresh,
+                            contentDescription = "Search",
+                            tint = Color.White)
+                    }
                 }
             }
 
