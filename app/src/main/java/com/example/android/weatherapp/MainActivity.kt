@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,13 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.example.android.weatherapp.screens.MainScreen
+import com.example.android.weatherapp.screens.MainCard
+import com.example.android.weatherapp.screens.TabLayout
 import com.example.android.weatherapp.ui.theme.WeatherAppTheme
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
@@ -69,26 +74,30 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         checkPermissionsAndGetLocation()
+
         enableEdgeToEdge()
         setContent {
-            Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                Box(modifier = Modifier.padding(innerPadding)) {
-                    MainScreen()
+            val state = remember { mutableStateOf("Unknown") }
+
+            LaunchedEffect(latitude, longitude) {
+                if (latitude != 0.0 && longitude != 0.0) {
+                    getRespond(latitude.toString(), longitude.toString(), state)
                 }
             }
-
-            /*WeatherAppTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Box(modifier = Modifier.padding(innerPadding)) {
-                        Greeting(
-                            name = locationText,
-                            latitude = latitude.toString(),
-                            longitude = longitude.toString(),
-                        )
+            Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Box(modifier = Modifier.padding(innerPadding)) {
+                    Image(
+                        modifier = Modifier.fillMaxSize(),
+                        painter = painterResource(id = R.drawable.weather_background),
+                        contentDescription = "Weather background",
+                        contentScale = ContentScale.FillBounds)
+                    Column(modifier = Modifier.fillMaxWidth()){
+                        MainCard()
+                        TabLayout()
                     }
 
                 }
-            }*/
+            }
         }
     }
 
@@ -120,6 +129,8 @@ class MainActivity : ComponentActivity() {
                         latitude = location.latitude
                         longitude = location.longitude
                         locationText = "Данные получены!"
+                        Log.d("Retrofit", "Latitude: $latitude")
+                        Log.d("Retrofit", "Longitude: $longitude")
                     } else {
                         locationText = "Не удалось получить GPS данные"
                     }
@@ -181,18 +192,17 @@ fun Greeting(name: String, latitude: String, longitude: String) {
 
 val retrofit = Retrofit.Builder()
     .addConverterFactory(ScalarsConverterFactory.create())
-    .baseUrl("https://api.openweathermap.org/")
+    .baseUrl("https://api.weatherapi.com/")
     .build()
 
 
 interface WeatherApiService {
-    @GET("data/2.5/weather")
+    @GET("v1/forecast.json")
     fun getTemp(
-        @Query("lat") lat: String,
-        @Query("lon") lon: String,
-        @Query("appid") appid: String,
-        @Query("units") units: String = "metric",
-        @Query("lang") lang: String = "ru"
+        @Query("q") q: String,
+        @Query("key") key: String,
+        @Query("lang") lang: String = "ru",
+        @Query("days") days: String = "3",
     ): Call<String>
 }
 
@@ -203,7 +213,8 @@ object WeatherApi {
 }
 
 fun getRespond(latitude: String, longitude: String, state: MutableState<String>) {
-    WeatherApi.retrofitService.getTemp(latitude, longitude, Constance.API_KEY)
+    val q = "$latitude,$longitude"
+    WeatherApi.retrofitService.getTemp(q, Constance.API_KEY)
         .enqueue(object : Callback<String> {
             override fun onResponse(call: Call<String>, response: Response<String>) {
                 if (response.isSuccessful) {
@@ -220,11 +231,3 @@ fun getRespond(latitude: String, longitude: String, state: MutableState<String>)
         })
 }
 
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    WeatherAppTheme {
-        Greeting("Android", "0.0", "0.0")
-    }
-}
