@@ -13,3 +13,4 @@ val Pink40 = Color(0xFF7D5260)
 
 
 val LightBlue = Color(0x5C00A6FF)
+val DarkBlue = Color(0x97003E5D)
