@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                         contentScale = ContentScale.FillBounds)
                     Column(modifier = Modifier.fillMaxWidth()){
                         MainCard()
-                        TabLayout()
+                        TabLayout(state)
                     }
 
                 }
@@ -149,12 +149,12 @@ val retrofit = Retrofit.Builder()
 
 interface WeatherApiService {
     @GET("v1/forecast.json")
-    fun getData(
+    suspend fun getData(
         @Query("q") q: String,
         @Query("key") key: String,
         @Query("lang") lang: String = "ru",
         @Query("days") days: String = "3",
-    ): Call<String>
+    ): String
 }
 
 object WeatherApi {
@@ -163,23 +163,15 @@ object WeatherApi {
     }
 }
 
-fun getResponse(latitude: String, longitude: String, state: MutableState<List<WeatherData>>) {
+suspend fun getResponse(latitude: String, longitude: String, state: MutableState<List<WeatherData>>) {
     val q = "$latitude,$longitude"
-    WeatherApi.retrofitService.getData(q, Constance.API_KEY)
-        .enqueue(object : Callback<String> {
-            override fun onResponse(call: Call<String>, response: Response<String>) {
-                if (response.isSuccessful) {
-                    Log.d("Retrofit", "Success: ${response.body()}")
-                    state.value = getDataByDays(response.body().toString())
-                } else {
-                    Log.e("Retrofit", "Error: ${response.code()}")
-                }
-            }
-
-            override fun onFailure(call: Call<String>, t: Throwable) {
-                Log.e("Retrofit", "Failure: ${t.message}")
-            }
-        })
+    try {
+        val response = WeatherApi.retrofitService.getData(q, Constance.API_KEY)
+        Log.d("Retrofit", "Success: $response")
+        state.value = getDataByDays(response)
+    } catch (e: Exception) {
+        Log.d("Retrofit", "Failed: ${e.message}")
+    }
 }
 
 

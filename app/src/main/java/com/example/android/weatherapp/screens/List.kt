@@ -48,7 +48,7 @@ fun ListItem(item: WeatherData) {
                 )
             }
             Text(
-                text = item.currentTemp.ifEmpty {"Макс:${item.maxTemp} Мин:${item.minTemp}"},
+                text = item.currentTemp.ifEmpty {"${item.maxTemp}/${item.minTemp}"},
                 style = TextStyle(fontSize = 24.sp, color = Color.White)
             )
             AsyncImage(

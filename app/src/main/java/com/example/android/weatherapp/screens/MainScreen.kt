@@ -27,6 +27,7 @@ import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,7 +138,7 @@ fun MainCard() {
 }
 
 @Composable
-fun TabLayout() {
+fun TabLayout(list: MutableState<List<WeatherData>>) {
     val tabList = listOf("HOURS", "DAYS")
     val pagerState = rememberPagerState(pageCount = { tabList.size })
     val coroutineScope = rememberCoroutineScope()
@@ -183,19 +184,8 @@ fun TabLayout() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 itemsIndexed(
-                    listOf(
-                        WeatherData(
-                            cityName = "Tiraspol",
-                            time = "13:00",
-                            currentTemp = "13º",
-                            condition = "Sunny",
-                            icon = "//cdn.weatherapi.com/weather/64x64/day/176.png",
-                            date = "",
-                            maxTemp = "",
-                            minTemp = "",
-                            hours = "alksdmalksdmal"
-                        ),
-                        WeatherData(
+                    list.value
+                        /*WeatherData(
                             cityName = "Tiraspol",
                             time = "",
                             currentTemp = "",
@@ -205,8 +195,7 @@ fun TabLayout() {
                             maxTemp = "26º",
                             minTemp = "12º",
                             hours = "alksdmalksdmal"
-                        )
-                    )
+                        )*/
 
                 ) { _, item ->
                     ListItem(item)
