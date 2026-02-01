@@ -1,6 +1,7 @@
 package com.example.android.weatherapp.screens
 
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -191,7 +192,8 @@ fun TabLayout() {
                             icon = "//cdn.weatherapi.com/weather/64x64/day/176.png",
                             date = "",
                             maxTemp = "",
-                            minTemp = ""
+                            minTemp = "",
+                            hours = "alksdmalksdmal"
                         ),
                         WeatherData(
                             cityName = "Tiraspol",
@@ -201,7 +203,8 @@ fun TabLayout() {
                             icon = "//cdn.weatherapi.com/weather/64x64/day/176.png",
                             date = "26/07/2022",
                             maxTemp = "26º",
-                            minTemp = "12º"
+                            minTemp = "12º",
+                            hours = "alksdmalksdmal"
                         )
                     )
 

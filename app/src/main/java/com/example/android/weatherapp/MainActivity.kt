@@ -33,16 +33,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.screens.MainCard
 import com.example.android.weatherapp.screens.TabLayout
-import com.example.android.weatherapp.ui.theme.WeatherAppTheme
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import org.json.JSONObject
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -77,11 +77,11 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val state = remember { mutableStateOf("Unknown") }
+            val state = remember { mutableStateOf(listOf<WeatherData>()) }
 
             LaunchedEffect(latitude, longitude) {
                 if (latitude != 0.0 && longitude != 0.0) {
-                    getRespond(latitude.toString(), longitude.toString(), state)
+                    getResponse(latitude.toString(), longitude.toString(), state)
                 }
             }
             Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -141,55 +141,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
-@Composable
-fun Greeting(name: String, latitude: String, longitude: String) {
-    val state = remember { mutableStateOf("Unknow") }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(5.dp)
-                .fillMaxHeight(0.5f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Температура ${state.value}",
-                fontSize = 18.sp,
-                lineHeight = 24.sp
-            )
-        }
-        Box(
-            modifier = Modifier
-                .padding(5.dp)
-                .fillMaxSize()
-                .background(Color.Green),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Button(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    getRespond(latitude = latitude, longitude = longitude, state = state)
-                },
-            ) {
-                Text(
-                    text = "REFRESH",
-                    style = TextStyle(
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                )
-            }
-        }
-    }
-
-
-}
-
 val retrofit = Retrofit.Builder()
     .addConverterFactory(ScalarsConverterFactory.create())
     .baseUrl("https://api.weatherapi.com/")
@@ -198,7 +149,7 @@ val retrofit = Retrofit.Builder()
 
 interface WeatherApiService {
     @GET("v1/forecast.json")
-    fun getTemp(
+    fun getData(
         @Query("q") q: String,
         @Query("key") key: String,
         @Query("lang") lang: String = "ru",
@@ -212,14 +163,14 @@ object WeatherApi {
     }
 }
 
-fun getRespond(latitude: String, longitude: String, state: MutableState<String>) {
+fun getResponse(latitude: String, longitude: String, state: MutableState<List<WeatherData>>) {
     val q = "$latitude,$longitude"
-    WeatherApi.retrofitService.getTemp(q, Constance.API_KEY)
+    WeatherApi.retrofitService.getData(q, Constance.API_KEY)
         .enqueue(object : Callback<String> {
             override fun onResponse(call: Call<String>, response: Response<String>) {
                 if (response.isSuccessful) {
                     Log.d("Retrofit", "Success: ${response.body()}")
-                    state.value = response.body().toString()
+                    state.value = getDataByDays(response.body().toString())
                 } else {
                     Log.e("Retrofit", "Error: ${response.code()}")
                 }
@@ -231,3 +182,35 @@ fun getRespond(latitude: String, longitude: String, state: MutableState<String>)
         })
 }
 
+
+fun getDataByDays(response: String): List<WeatherData> {
+    if (response.isEmpty()) return listOf()
+    val mainObject = JSONObject(response)
+    val list = ArrayList<WeatherData>()
+    val cityName = mainObject.getJSONObject("location").getString("name")
+    val days = mainObject.getJSONObject("forecast").getJSONArray("forecastday")
+    for (i in 0 until days.length()){
+        val item = days[i] as JSONObject
+
+        list.add(
+            WeatherData(
+                cityName = cityName,
+                time = "",
+                currentTemp = "",
+                condition = item.getJSONObject("day").getJSONObject("condition").getString("text"),
+                icon = item.getJSONObject("day").getJSONObject("condition").getString("icon"),
+                date = item.getString("date"),
+                maxTemp = item.getJSONObject("day").getString("maxtemp_c"),
+                minTemp = item.getJSONObject("day").getString("mintemp_c"),
+                hours = item.getJSONArray("hour").toString()
+            ),
+        )
+    }
+
+    list[0] = list[0].copy(
+        time = mainObject.getJSONObject("current").getString("last_updated"),
+        currentTemp = mainObject.getJSONObject("current").getString("temp_c")
+    )
+
+    return list
+}
