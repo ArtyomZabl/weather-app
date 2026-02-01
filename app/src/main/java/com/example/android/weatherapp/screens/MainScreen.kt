@@ -44,9 +44,8 @@ import com.example.android.weatherapp.ui.theme.LightBlue
 import kotlinx.coroutines.launch
 import kotlin.String
 
-@Preview(showBackground = true)
 @Composable
-fun MainCard() {
+fun MainCard(currentDay: MutableState<WeatherData>) {
     Column(
         modifier = Modifier
             .padding(5.dp)
@@ -71,28 +70,28 @@ fun MainCard() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "20 Jun 2022 13:00",
+                        text = currentDay.value.time,
                         style = TextStyle(color = Color.White, fontSize = 15.sp)
                     )
                     AsyncImage(
-                        model = "https://openweathermap.org/img/wn/11d@2x.png",
+                        model = "https:${currentDay.value.icon}",
                         contentDescription = "Weather icon",
                         modifier = Modifier.size(35.dp)
 
                     )
                 }
                 Text(
-                    text = "Tiraspol",
+                    text = currentDay.value.cityName,
                     color = Color.White,
                     fontSize = 24.sp
                 )
                 Text(
-                    text = "2ºC",
+                    text = currentDay.value.currentTemp.toFloat().toInt().toString() + "º",
                     color = Color.White,
                     fontSize = 65.sp
                 )
                 Text(
-                    text = "Cloudy",
+                    text = currentDay.value.condition,
                     color = Color.White,
                     fontSize = 16.sp
                 )
@@ -114,7 +113,7 @@ fun MainCard() {
                         )
                     }
                     Text(
-                        text = "-2ºC/4ºC",
+                        text = "${currentDay.value.maxTemp.toFloat().toInt()}º/${currentDay.value.minTemp.toFloat().toInt()}º",
                         color = Color.White,
                         fontSize = 16.sp
                     )

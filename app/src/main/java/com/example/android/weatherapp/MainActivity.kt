@@ -9,32 +9,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.screens.MainCard
@@ -43,9 +32,6 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import org.json.JSONObject
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.GET
@@ -77,11 +63,26 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val state = remember { mutableStateOf(listOf<WeatherData>()) }
+            val daysList = remember { mutableStateOf(listOf<WeatherData>()) }
+            val currentDay = remember {
+                mutableStateOf(
+                    WeatherData(
+                        cityName = "",
+                        time = "",
+                        date = "",
+                        currentTemp = "10.0",
+                        condition = "",
+                        icon = "",
+                        maxTemp = "10.0",
+                        minTemp = "10.0",
+                        hours = ""
+                    )
+                )
+            }
 
             LaunchedEffect(latitude, longitude) {
                 if (latitude != 0.0 && longitude != 0.0) {
-                    getResponse(latitude.toString(), longitude.toString(), state)
+                    getResponse(latitude.toString(), longitude.toString(), daysList, currentDay)
                 }
             }
             Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -90,10 +91,11 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         painter = painterResource(id = R.drawable.weather_background),
                         contentDescription = "Weather background",
-                        contentScale = ContentScale.FillBounds)
-                    Column(modifier = Modifier.fillMaxWidth()){
-                        MainCard()
-                        TabLayout(state)
+                        contentScale = ContentScale.FillBounds
+                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        MainCard(currentDay)
+                        TabLayout(daysList)
                     }
 
                 }
@@ -163,12 +165,19 @@ object WeatherApi {
     }
 }
 
-suspend fun getResponse(latitude: String, longitude: String, state: MutableState<List<WeatherData>>) {
+suspend fun getResponse(
+    latitude: String,
+    longitude: String,
+    daysList: MutableState<List<WeatherData>>,
+    currentDay: MutableState<WeatherData>
+) {
     val q = "$latitude,$longitude"
     try {
         val response = WeatherApi.retrofitService.getData(q, Constance.API_KEY)
         Log.d("Retrofit", "Success: $response")
-        state.value = getDataByDays(response)
+        daysList.value = getDataByDays(response)
+        currentDay.value = daysList.value[0]
+
     } catch (e: Exception) {
         Log.d("Retrofit", "Failed: ${e.message}")
     }
@@ -181,7 +190,7 @@ fun getDataByDays(response: String): List<WeatherData> {
     val list = ArrayList<WeatherData>()
     val cityName = mainObject.getJSONObject("location").getString("name")
     val days = mainObject.getJSONObject("forecast").getJSONArray("forecastday")
-    for (i in 0 until days.length()){
+    for (i in 0 until days.length()) {
         val item = days[i] as JSONObject
 
         list.add(
