@@ -1,16 +1,12 @@
 package com.example.android.weatherapp.screens
 
 
-import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -42,7 +37,8 @@ import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.ui.theme.DarkBlue
 import com.example.android.weatherapp.ui.theme.LightBlue
 import kotlinx.coroutines.launch
-import kotlin.String
+import org.json.JSONArray
+import org.json.JSONObject
 
 @Composable
 fun MainCard(currentDay: MutableState<WeatherData>) {
@@ -77,7 +73,6 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                         model = "https:${currentDay.value.icon}",
                         contentDescription = "Weather icon",
                         modifier = Modifier.size(35.dp)
-
                     )
                 }
                 Text(
@@ -86,7 +81,9 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                     fontSize = 24.sp
                 )
                 Text(
-                    text = currentDay.value.currentTemp.toFloat().toInt().toString() + "º",
+                    text = currentDay.value.currentTemp.ifEmpty {
+                        "${currentDay.value.maxTemp}º/${currentDay.value.minTemp}º"
+                    },
                     color = Color.White,
                     fontSize = 65.sp
                 )
@@ -113,7 +110,7 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                         )
                     }
                     Text(
-                        text = "${currentDay.value.maxTemp.toFloat().toInt()}º/${currentDay.value.minTemp.toFloat().toInt()}º",
+                        text = "${currentDay.value.maxTemp}º/${currentDay.value.minTemp}º",
                         color = Color.White,
                         fontSize = 16.sp
                     )
@@ -130,14 +127,12 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                     }
                 }
             }
-
         }
     }
-
 }
 
 @Composable
-fun TabLayout(list: MutableState<List<WeatherData>>) {
+fun TabLayout(listDays: MutableState<List<WeatherData>>, currentDay: MutableState<WeatherData>) {
     val tabList = listOf("HOURS", "DAYS")
     val pagerState = rememberPagerState(pageCount = { tabList.size })
     val coroutineScope = rememberCoroutineScope()
@@ -179,28 +174,36 @@ fun TabLayout(list: MutableState<List<WeatherData>>) {
             state = pagerState,
             modifier = Modifier.weight(1.0f)
         ) { index ->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(
-                    list.value
-                        /*WeatherData(
-                            cityName = "Tiraspol",
-                            time = "",
-                            currentTemp = "",
-                            condition = "Sunny",
-                            icon = "//cdn.weatherapi.com/weather/64x64/day/176.png",
-                            date = "26/07/2022",
-                            maxTemp = "26º",
-                            minTemp = "12º",
-                            hours = "alksdmalksdmal"
-                        )*/
-
-                ) { _, item ->
-                    ListItem(item)
-                }
-
+            val list = when(index){
+                0 -> getWeatherByHours(currentDay.value.hours)
+                1 -> listDays.value
+                else -> listDays.value
             }
+            MainList(list, currentDay)
         }
     }
+}
+
+fun getWeatherByHours(listHours: String): List<WeatherData>{
+    if (listHours.isEmpty()) return listOf()
+    val hoursArray = JSONArray(listHours)
+    val hours = ArrayList<WeatherData>()
+    for (i in 0 until hoursArray.length()) {
+        val item = hoursArray[i] as JSONObject
+
+        hours.add(
+            WeatherData(
+                cityName = "",
+                time = "",
+                currentTemp = item.getString("temp_c").toFloat().toInt().toString() + "º",
+                condition = item.getJSONObject("condition").getString("text"),
+                icon = item.getJSONObject("condition").getString("icon"),
+                date = item.getString("time"),
+                maxTemp = "",
+                minTemp = "",
+                hours = ""
+            )
+        )
+    }
+    return hours
 }

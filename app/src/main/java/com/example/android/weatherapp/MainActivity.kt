@@ -32,6 +32,9 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import org.json.JSONObject
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.GET
@@ -95,7 +98,7 @@ class MainActivity : ComponentActivity() {
                     )
                     Column(modifier = Modifier.fillMaxWidth()) {
                         MainCard(currentDay)
-                        TabLayout(daysList)
+                        TabLayout(daysList, currentDay)
                     }
 
                 }
@@ -201,8 +204,8 @@ fun getDataByDays(response: String): List<WeatherData> {
                 condition = item.getJSONObject("day").getJSONObject("condition").getString("text"),
                 icon = item.getJSONObject("day").getJSONObject("condition").getString("icon"),
                 date = item.getString("date"),
-                maxTemp = item.getJSONObject("day").getString("maxtemp_c"),
-                minTemp = item.getJSONObject("day").getString("mintemp_c"),
+                maxTemp = item.getJSONObject("day").getString("maxtemp_c").toFloat().toInt().toString(),
+                minTemp = item.getJSONObject("day").getString("mintemp_c").toFloat().toInt().toString(),
                 hours = item.getJSONArray("hour").toString()
             ),
         )
@@ -210,7 +213,7 @@ fun getDataByDays(response: String): List<WeatherData> {
 
     list[0] = list[0].copy(
         time = mainObject.getJSONObject("current").getString("last_updated"),
-        currentTemp = mainObject.getJSONObject("current").getString("temp_c")
+        currentTemp = mainObject.getJSONObject("current").getString("temp_c").toFloat().toInt().toString() + "º"
     )
 
     return list
