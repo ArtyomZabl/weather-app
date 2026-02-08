@@ -32,21 +32,21 @@ import org.json.JSONObject
 import kotlin.concurrent.timer
 
 @Composable
-fun MainList(list: List<WeatherData>, currentDay: MutableState<WeatherData>){
+fun MainList(list: List<WeatherData>, currentDay: MutableState<WeatherData>, index: Int){
     LazyColumn(
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(
             list
         ) { _, item ->
-            ListItem(item, currentDay)
+            ListItem(item, currentDay, index)
         }
 
     }
 }
 
 @Composable
-fun ListItem(item: WeatherData, currentDay: MutableState<WeatherData>) {
+fun ListItem(item: WeatherData, currentDay: MutableState<WeatherData>, index: Int) {
     Card(
         modifier = Modifier
             .padding(top = 3.dp)
@@ -66,7 +66,7 @@ fun ListItem(item: WeatherData, currentDay: MutableState<WeatherData>) {
             Column(
                 modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 5.dp)
             ){
-                Text(text = item.time.ifEmpty { item.date })
+                Text(text = if (index == 0) item.time else item.date)
                 Text(
                     text = item.condition, style = TextStyle(color = Color.White)
                 )

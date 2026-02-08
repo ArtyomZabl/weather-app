@@ -1,13 +1,18 @@
 package com.example.android.weatherapp
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Address
+import android.location.Geocoder
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,25 +25,27 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import com.example.android.weatherapp.network.WeatherData
+import com.example.android.weatherapp.screens.DialogSearch
 import com.example.android.weatherapp.screens.MainCard
 import com.example.android.weatherapp.screens.TabLayout
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
+import kotlin.coroutines.resume
 
 private var locationText by mutableStateOf("Нажмите кнопку для получения координат")
 private var latitude by mutableStateOf(0.0)
@@ -66,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
+            val coroutineScope = rememberCoroutineScope()
             val daysList = remember { mutableStateOf(listOf<WeatherData>()) }
             val currentDay = remember {
                 mutableStateOf(
@@ -82,6 +90,18 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
+            val dialogState = remember { mutableStateOf(false) }
+            if (dialogState.value) {
+                DialogSearch(dialogState, onSearch = {cityName ->
+                    coroutineScope.launch {
+                        val result = getLatLonFromLocationName(this@MainActivity, cityName)
+                        Log.d("Retrofit", "result: $latitude, $longitude")
+                        if (result == "Success find Lat,Lng") {
+                            getResponse(latitude.toString(), longitude.toString(), daysList, currentDay)
+                        }
+                    }
+                })
+            }
 
             LaunchedEffect(latitude, longitude) {
                 if (latitude != 0.0 && longitude != 0.0) {
@@ -97,7 +117,22 @@ class MainActivity : ComponentActivity() {
                         contentScale = ContentScale.FillBounds
                     )
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        MainCard(currentDay)
+                        MainCard(
+                            currentDay,
+                            onClickRefresh = {
+                                coroutineScope.launch {
+                                    getResponse(
+                                        latitude.toString(),
+                                        longitude.toString(),
+                                        daysList,
+                                        currentDay
+                                    )
+                                }
+                            },
+                            onClickSearch = {
+                                dialogState.value = true
+                            }
+                        )
                         TabLayout(daysList, currentDay)
                     }
 
@@ -196,25 +231,70 @@ fun getDataByDays(response: String): List<WeatherData> {
     for (i in 0 until days.length()) {
         val item = days[i] as JSONObject
 
+        val date = item.getString("date").split("-")
+        val day = date[2].toInt()
+
         list.add(
             WeatherData(
                 cityName = cityName,
                 time = "",
                 currentTemp = "",
-                condition = item.getJSONObject("day").getJSONObject("condition").getString("text"),
+                condition = item.getJSONObject("day").getJSONObject("condition")
+                    .getString("text"),
                 icon = item.getJSONObject("day").getJSONObject("condition").getString("icon"),
                 date = item.getString("date"),
-                maxTemp = item.getJSONObject("day").getString("maxtemp_c").toFloat().toInt().toString(),
-                minTemp = item.getJSONObject("day").getString("mintemp_c").toFloat().toInt().toString(),
+                maxTemp = item.getJSONObject("day").getString("maxtemp_c").toFloat().toInt()
+                    .toString(),
+                minTemp = item.getJSONObject("day").getString("mintemp_c").toFloat().toInt()
+                    .toString(),
                 hours = item.getJSONArray("hour").toString()
             ),
         )
     }
 
+    val dateTime = mainObject.getJSONObject("current").getString("last_updated").split(" ")
+    val date = dateTime[0]
+    val time = dateTime[1]
+
     list[0] = list[0].copy(
-        time = mainObject.getJSONObject("current").getString("last_updated"),
-        currentTemp = mainObject.getJSONObject("current").getString("temp_c").toFloat().toInt().toString() + "º"
+        time = time,
+        date = date,
+        currentTemp = mainObject.getJSONObject("current").getString("temp_c").toFloat().toInt()
+            .toString() + "º"
     )
 
     return list
+}
+
+
+suspend fun getLatLonFromLocationName(context: Context, locationName: String): String {
+    val coder = Geocoder(context)
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        suspendCancellableCoroutine { continuation ->
+            coder.getFromLocationName(locationName, 1) { addresses ->
+                if (addresses.isNotEmpty()) {
+                    val address = addresses[0]
+                    latitude = address.latitude
+                    longitude = address.longitude
+                    continuation.resume("Success find Lat,Lng")
+                } else {
+                    continuation.resume("Fail to find Lat,Lng")
+                }
+            }
+        }
+    } else {
+        try {
+            @Suppress("DEPRECATION")
+            val addresses = coder.getFromLocationName(locationName, 1)
+            if (!addresses.isNullOrEmpty()) {
+                latitude = addresses[0].latitude
+                longitude = addresses[0].longitude
+                "Success find Lat,Lng"
+            } else {
+                "Fail to find Lat,Lng"
+            }
+        } catch (e: Exception) {
+            "Fail to find Lat,Lng"
+        }
+    }
 }

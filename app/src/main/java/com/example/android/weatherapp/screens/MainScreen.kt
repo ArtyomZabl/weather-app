@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -22,8 +23,12 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +46,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-fun MainCard(currentDay: MutableState<WeatherData>) {
+fun MainCard(
+    currentDay: MutableState<WeatherData>,
+    onClickRefresh: () -> Unit,
+    onClickSearch: () -> Unit
+) {
     Column(
         modifier = Modifier
             .padding(5.dp)
@@ -66,7 +75,7 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = currentDay.value.time,
+                        text = "${currentDay.value.date} ${currentDay.value.time}",
                         style = TextStyle(color = Color.White, fontSize = 15.sp)
                     )
                     AsyncImage(
@@ -99,9 +108,7 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(
-                        onClick = {
-
-                        }
+                        onClick = { onClickSearch() }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -115,9 +122,7 @@ fun MainCard(currentDay: MutableState<WeatherData>) {
                         fontSize = 16.sp
                     )
                     IconButton(
-                        onClick = {
-
-                        }
+                        onClick = { onClickRefresh() }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -174,31 +179,75 @@ fun TabLayout(listDays: MutableState<List<WeatherData>>, currentDay: MutableStat
             state = pagerState,
             modifier = Modifier.weight(1.0f)
         ) { index ->
-            val list = when(index){
+            val list = when (index) {
                 0 -> getWeatherByHours(currentDay.value.hours)
                 1 -> listDays.value
                 else -> listDays.value
             }
-            MainList(list, currentDay)
+            MainList(list, currentDay, index)
         }
     }
 }
 
-fun getWeatherByHours(listHours: String): List<WeatherData>{
+@Composable
+fun DialogSearch(dialogState: MutableState<Boolean>, onSearch: (String) -> Unit) {
+    val dialogText = remember {
+        mutableStateOf("")
+    }
+    AlertDialog(
+        onDismissRequest = {
+            dialogState.value = false
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    dialogState.value = false
+                    onSearch(dialogText.value)
+                }
+            ) {
+                Text(text = "OK")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { dialogState.value = false }
+            ) {
+                Text(text = "Cancel")
+            }
+        },
+        title = {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = "Введите название города:")
+                TextField(
+                    value = dialogText.value,
+                    onValueChange = { dialogText.value = it }
+                )
+            }
+        }
+    )
+}
+
+fun getWeatherByHours(listHours: String): List<WeatherData> {
     if (listHours.isEmpty()) return listOf()
     val hoursArray = JSONArray(listHours)
     val hours = ArrayList<WeatherData>()
     for (i in 0 until hoursArray.length()) {
         val item = hoursArray[i] as JSONObject
 
+        val dateTime = item.getString("time").split(" ")
+        val date = dateTime[0]
+        val time = dateTime[1].split(":")[0]
+
         hours.add(
             WeatherData(
                 cityName = "",
-                time = "",
+                time = time,
                 currentTemp = item.getString("temp_c").toFloat().toInt().toString() + "º",
                 condition = item.getJSONObject("condition").getString("text"),
                 icon = item.getJSONObject("condition").getString("icon"),
-                date = item.getString("time"),
+                date = date,
                 maxTemp = "",
                 minTemp = "",
                 hours = ""
