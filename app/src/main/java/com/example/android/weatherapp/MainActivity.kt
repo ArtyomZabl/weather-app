@@ -137,9 +137,8 @@ class MainActivity : ComponentActivity() {
                                 dialogState.value = true
                             }
                         )
-                        HoursView(list = getWeatherByHours(currentDay.value.hours))
+                        HoursView(list = getWeatherByHours(currentDay.value.hours, daysList.value))
                         DaysView(list = daysList.value)
-                        //TabLayout(daysList, currentDay)
                     }
 
                 }

@@ -1,6 +1,7 @@
 package com.example.android.weatherapp.screens
 
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -25,10 +24,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -36,25 +31,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.android.weatherapp.network.WeatherData
-import com.example.android.weatherapp.ui.theme.DarkBlue
 import com.example.android.weatherapp.ui.theme.LightBlue
 import com.example.android.weatherapp.ui.theme.VeryLightBlue
-import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -208,7 +198,7 @@ fun DaysView(list: List<WeatherData>) {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                itemsIndexed(list) {_, item ->
+                itemsIndexed(list) { _, item ->
                     Card(
                         colors = CardDefaults.cardColors(LightBlue),
                     ) {
@@ -279,11 +269,19 @@ fun DialogSearch(dialogState: MutableState<Boolean>, onSearch: (String) -> Unit)
     )
 }
 
-fun getWeatherByHours(listHours: String): List<WeatherData> {
-    if (listHours.isEmpty()) return listOf()
-    val hoursArray = JSONArray(listHours)
+fun getWeatherByHours(
+    listHoursOfFirstDay: String,
+    listHoursOfSecondDay: List<WeatherData>
+): List<WeatherData> {
+    if (listHoursOfFirstDay.isEmpty()) return listOf()
+    val hoursArray = JSONArray(listHoursOfFirstDay)
     val hours = ArrayList<WeatherData>()
-    for (i in 0 until hoursArray.length()) {
+
+    val actualTime = LocalTime.now().toString().split(":")[0].toInt()
+
+    Log.d("MainScreen", "actualTime: $actualTime")
+
+    for (i in actualTime until hoursArray.length()) {
         val item = hoursArray[i] as JSONObject
 
         val dateTime = item.getString("time").split(" ")
@@ -303,6 +301,32 @@ fun getWeatherByHours(listHours: String): List<WeatherData> {
                 hours = ""
             )
         )
+    }
+
+    if (hours.size < 24 && listHoursOfSecondDay.isNotEmpty()) {
+        val secondHoursArray = JSONArray(listHoursOfSecondDay[1].hours)
+
+        for (i in 0 until actualTime){
+            val item = secondHoursArray[i] as JSONObject
+
+            val dateTime = item.getString("time").split(" ")
+            val date = LocalDate.parse(dateTime[0]).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            val time = dateTime[1].split(":")[0]
+
+            hours.add(
+                WeatherData(
+                    cityName = "",
+                    time = time,
+                    currentTemp = item.getString("temp_c").toFloat().toInt().toString() + "º",
+                    condition = item.getJSONObject("condition").getString("text"),
+                    icon = item.getJSONObject("condition").getString("icon"),
+                    date = date,
+                    maxTemp = "",
+                    minTemp = "",
+                    hours = ""
+                )
+            )
+        }
     }
     return hours
 }
