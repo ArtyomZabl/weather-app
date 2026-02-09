@@ -32,9 +32,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import com.example.android.weatherapp.network.WeatherData
+import com.example.android.weatherapp.screens.DaysView
 import com.example.android.weatherapp.screens.DialogSearch
+import com.example.android.weatherapp.screens.HoursView
 import com.example.android.weatherapp.screens.MainCard
-import com.example.android.weatherapp.screens.TabLayout
+import com.example.android.weatherapp.screens.getWeatherByHours
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -45,6 +47,8 @@ import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlin.coroutines.resume
 
 private var locationText by mutableStateOf("Нажмите кнопку для получения координат")
@@ -133,7 +137,9 @@ class MainActivity : ComponentActivity() {
                                 dialogState.value = true
                             }
                         )
-                        TabLayout(daysList, currentDay)
+                        HoursView(list = getWeatherByHours(currentDay.value.hours))
+                        DaysView(list = daysList.value)
+                        //TabLayout(daysList, currentDay)
                     }
 
                 }
@@ -231,8 +237,7 @@ fun getDataByDays(response: String): List<WeatherData> {
     for (i in 0 until days.length()) {
         val item = days[i] as JSONObject
 
-        val date = item.getString("date").split("-")
-        val day = date[2].toInt()
+        val date = LocalDate.parse(item.getString("date")).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 
         list.add(
             WeatherData(
@@ -242,7 +247,7 @@ fun getDataByDays(response: String): List<WeatherData> {
                 condition = item.getJSONObject("day").getJSONObject("condition")
                     .getString("text"),
                 icon = item.getJSONObject("day").getJSONObject("condition").getString("icon"),
-                date = item.getString("date"),
+                date = date,
                 maxTemp = item.getJSONObject("day").getString("maxtemp_c").toFloat().toInt()
                     .toString(),
                 minTemp = item.getJSONObject("day").getString("mintemp_c").toFloat().toInt()
@@ -253,7 +258,7 @@ fun getDataByDays(response: String): List<WeatherData> {
     }
 
     val dateTime = mainObject.getJSONObject("current").getString("last_updated").split(" ")
-    val date = dateTime[0]
+    val date = LocalDate.parse(dateTime[0]).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     val time = dateTime[1]
 
     list[0] = list[0].copy(

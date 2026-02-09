@@ -3,10 +3,17 @@ package com.example.android.weatherapp.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,16 +41,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.ui.theme.DarkBlue
 import com.example.android.weatherapp.ui.theme.LightBlue
+import com.example.android.weatherapp.ui.theme.VeryLightBlue
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun MainCard(
@@ -137,56 +149,94 @@ fun MainCard(
 }
 
 @Composable
-fun TabLayout(listDays: MutableState<List<WeatherData>>, currentDay: MutableState<WeatherData>) {
-    val tabList = listOf("HOURS", "DAYS")
-    val pagerState = rememberPagerState(pageCount = { tabList.size })
-    val coroutineScope = rememberCoroutineScope()
-
-    Column(
+fun HoursView(list: List<WeatherData>) {
+    LazyRow(
         modifier = Modifier
-            .padding(horizontal = 5.dp)
-            .clip(RoundedCornerShape(5.dp))
+            .padding(bottom = 5.dp)
             .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp)
     ) {
-        TabRow(
-            selectedTabIndex = pagerState.currentPage,
-            containerColor = LightBlue,
-            contentColor = Color.White,
-            indicator = { pos ->
-                if (pagerState.currentPage < tabList.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(pos[pagerState.currentPage]),
-                        color = DarkBlue
+        itemsIndexed(list) { _, item ->
+            Card(
+                modifier = Modifier
+                    .height(IntrinsicSize.Min)
+                    .aspectRatio(1f, matchHeightConstraintsFirst = true),
+                colors = CardDefaults.cardColors(LightBlue),
+
+                ) {
+                Column(
+                    modifier = Modifier
+                        .padding(5.dp)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(text = if (item == list[0]) "Сейчас" else item.time)
+                    AsyncImage(
+                        model = "https:${item.icon}",
+                        contentDescription = "Weather icon",
+                        modifier = Modifier
+                            .size(35.dp)
+                            .padding(vertical = 2.dp)
                     )
+                    Text(text = item.currentTemp)
                 }
             }
-        ) {
-            tabList.forEachIndexed { index, text ->
-                Tab(
-                    selected = false,
-                    onClick = {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    },
-                    text = {
-                        Text(text = text, style = TextStyle(color = Color.White))
-                    }
-                )
-            }
         }
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1.0f)
-        ) { index ->
-            val list = when (index) {
-                0 -> getWeatherByHours(currentDay.value.hours)
-                1 -> listDays.value
-                else -> listDays.value
+
+    }
+}
+
+@Composable
+fun DaysView(list: List<WeatherData>) {
+    Card(
+        modifier = Modifier
+            .padding(5.dp)
+            .fillMaxWidth(),
+        colors = CardDefaults.cardColors(VeryLightBlue)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(5.dp)
+                .fillMaxWidth()
+        ) {
+            Text(
+                modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+                text = "Прогноз на ближайшие 3 дня",
+                style = TextStyle(fontSize = 16.sp)
+            )
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                itemsIndexed(list) {_, item ->
+                    Card(
+                        colors = CardDefaults.cardColors(LightBlue),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            Text(text = item.date)
+                            AsyncImage(
+                                model = "https:${item.icon}",
+                                contentDescription = "Weather icon",
+                                modifier = Modifier
+                                    .size(35.dp)
+                            )
+                            //Text(text = item.currentTemp.ifEmpty{"Макс:${item.maxTemp}º Мин:${item.minTemp}º"})
+                            Text(text = "Макс:${item.maxTemp}º Мин:${item.minTemp}º")
+                        }
+
+                    }
+                }
             }
-            MainList(list, currentDay, index)
         }
     }
+
 }
 
 @Composable
@@ -237,7 +287,7 @@ fun getWeatherByHours(listHours: String): List<WeatherData> {
         val item = hoursArray[i] as JSONObject
 
         val dateTime = item.getString("time").split(" ")
-        val date = dateTime[0]
+        val date = LocalDate.parse(dateTime[0]).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
         val time = dateTime[1].split(":")[0]
 
         hours.add(
