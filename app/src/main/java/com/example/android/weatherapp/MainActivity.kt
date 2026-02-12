@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
+import com.example.android.weatherapp.drawer.DrawerDatabase
+import com.example.android.weatherapp.drawer.DrawerItemRepository
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.screens.DaysView
 import com.example.android.weatherapp.screens.DialogSearch
@@ -74,6 +76,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         checkPermissionsAndGetLocation()
+
+        val drawerItemRepository: DrawerItemRepository by lazy {
+            DrawerItemRepository(DrawerDatabase.getDatabase(this).drawerItemDao())
+        }
+
 
         enableEdgeToEdge()
         setContent {
