@@ -12,7 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
+import com.example.android.weatherapp.drawer.Drawer
 import com.example.android.weatherapp.drawer.DrawerDatabase
 import com.example.android.weatherapp.drawer.DrawerItemRepository
 import com.example.android.weatherapp.network.WeatherData
@@ -81,7 +82,6 @@ class MainActivity : ComponentActivity() {
             DrawerItemRepository(DrawerDatabase.getDatabase(this).drawerItemDao())
         }
 
-
         enableEdgeToEdge()
         setContent {
             val coroutineScope = rememberCoroutineScope()
@@ -102,13 +102,20 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val dialogState = remember { mutableStateOf(false) }
+            val itemsList by drawerItemRepository.getAllItems().collectAsState(initial = emptyList())
+
             if (dialogState.value) {
-                DialogSearch(dialogState, onSearch = {cityName ->
+                DialogSearch(dialogState, onSearch = { cityName ->
                     coroutineScope.launch {
                         val result = getLatLonFromLocationName(this@MainActivity, cityName)
                         Log.d("Retrofit", "result: $latitude, $longitude")
                         if (result == "Success find Lat,Lng") {
-                            getResponse(latitude.toString(), longitude.toString(), daysList, currentDay)
+                            getResponse(
+                                latitude.toString(),
+                                longitude.toString(),
+                                daysList,
+                                currentDay
+                            )
                         }
                     }
                 })
@@ -119,6 +126,8 @@ class MainActivity : ComponentActivity() {
                     getResponse(latitude.toString(), longitude.toString(), daysList, currentDay)
                 }
             }
+            
+            Drawer(itemList = itemsList)
             Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                 Box(modifier = Modifier.padding(innerPadding)) {
                     Image(
@@ -243,7 +252,8 @@ fun getDataByDays(response: String): List<WeatherData> {
     for (i in 0 until days.length()) {
         val item = days[i] as JSONObject
 
-        val date = LocalDate.parse(item.getString("date")).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        val date = LocalDate.parse(item.getString("date"))
+            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 
         list.add(
             WeatherData(

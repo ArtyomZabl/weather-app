@@ -1,10 +1,12 @@
 package com.example.android.weatherapp.drawer
 
+import kotlinx.coroutines.flow.Flow
+
 
 class DrawerItemRepository(private val drawerItemDao: DrawerDao) {
-    fun getAllItems(): List<DrawerItem> = drawerItemDao.getAllItems()
+    fun getAllItems(): Flow<List<DrawerItem>> = drawerItemDao.getAllItems()
 
-    fun getItemById(id: Int): DrawerItem? = drawerItemDao.getItemById(id)
+    fun getItemById(id: Int): Flow<DrawerItem> = drawerItemDao.getItemById(id)
 
     suspend fun insertItem(item: DrawerItem) = drawerItemDao.insert(item)
 
