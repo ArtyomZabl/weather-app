@@ -102,7 +102,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val dialogState = remember { mutableStateOf(false) }
-            val itemsList by drawerItemRepository.getAllItems().collectAsState(initial = emptyList())
+            val itemsList by drawerItemRepository.getAllItems()
+                .collectAsState(initial = emptyList())
+
 
             if (dialogState.value) {
                 DialogSearch(dialogState, onSearch = { cityName ->
@@ -126,9 +128,9 @@ class MainActivity : ComponentActivity() {
                     getResponse(latitude.toString(), longitude.toString(), daysList, currentDay)
                 }
             }
-            
-            Drawer(itemList = itemsList)
+
             Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+
                 Box(modifier = Modifier.padding(innerPadding)) {
                     Image(
                         modifier = Modifier.fillMaxSize(),
@@ -136,27 +138,34 @@ class MainActivity : ComponentActivity() {
                         contentDescription = "Weather background",
                         contentScale = ContentScale.FillBounds
                     )
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        MainCard(
-                            currentDay,
-                            onClickRefresh = {
-                                coroutineScope.launch {
-                                    getResponse(
-                                        latitude.toString(),
-                                        longitude.toString(),
-                                        daysList,
-                                        currentDay
-                                    )
-                                }
-                            },
-                            onClickSearch = {
-                                dialogState.value = true
-                            }
-                        )
-                        HoursView(list = getWeatherByHours(currentDay.value.hours, daysList.value))
-                        DaysView(list = daysList.value)
+                    Drawer(itemList = itemsList) { openDrawer ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            MainCard(
+                                currentDay,
+                                onClickRefresh = {
+                                    coroutineScope.launch {
+                                        getResponse(
+                                            latitude.toString(),
+                                            longitude.toString(),
+                                            daysList,
+                                            currentDay
+                                        )
+                                    }
+                                },
+                                onClickSearch = {
+                                    dialogState.value = true
+                                },
+                                onOpenDrawer = openDrawer
+                            )
+                            HoursView(
+                                list = getWeatherByHours(
+                                    currentDay.value.hours,
+                                    daysList.value
+                                )
+                            )
+                            DaysView(list = daysList.value)
+                        }
                     }
-
                 }
             }
         }

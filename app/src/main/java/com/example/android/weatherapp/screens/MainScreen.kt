@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,10 +50,16 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @Composable
+fun MainScreen() {
+
+}
+
+@Composable
 fun MainCard(
     currentDay: MutableState<WeatherData>,
     onClickRefresh: () -> Unit,
-    onClickSearch: () -> Unit
+    onClickSearch: () -> Unit,
+    onOpenDrawer: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -80,11 +88,15 @@ fun MainCard(
                         text = "${currentDay.value.date} ${currentDay.value.time}",
                         style = TextStyle(color = Color.White, fontSize = 15.sp)
                     )
-                    AsyncImage(
-                        model = "https:${currentDay.value.icon}",
-                        contentDescription = "Weather icon",
-                        modifier = Modifier.size(35.dp)
-                    )
+                    IconButton(
+                        onClick = onOpenDrawer
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color.White,
+                        )
+                    }
                 }
                 Text(
                     text = currentDay.value.cityName,
@@ -306,11 +318,12 @@ fun getWeatherByHours(
     if (hours.size < 24 && listHoursOfSecondDay.isNotEmpty()) {
         val secondHoursArray = JSONArray(listHoursOfSecondDay[1].hours)
 
-        for (i in 0 until actualTime){
+        for (i in 0 until actualTime) {
             val item = secondHoursArray[i] as JSONObject
 
             val dateTime = item.getString("time").split(" ")
-            val date = LocalDate.parse(dateTime[0]).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            val date =
+                LocalDate.parse(dateTime[0]).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
             val time = dateTime[1].split(":")[0]
 
             hours.add(
