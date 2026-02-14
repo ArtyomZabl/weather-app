@@ -10,8 +10,11 @@ data class DrawerItem(
     val id: Int = 0,
 
     @ColumnInfo(name = "city_name")
-    val text: String,
+    val name: String,
 
-    @ColumnInfo(name = "route")
-    val route: String
+    @ColumnInfo(name = "region")
+    val region: String,
+
+    @ColumnInfo(name = "country")
+    val country: String,
 )

@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import com.example.android.weatherapp.drawer.Drawer
 import com.example.android.weatherapp.drawer.DrawerDatabase
+import com.example.android.weatherapp.drawer.DrawerItem
 import com.example.android.weatherapp.drawer.DrawerItemRepository
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.screens.DaysView
@@ -105,19 +106,39 @@ class MainActivity : ComponentActivity() {
             val itemsList by drawerItemRepository.getAllItems()
                 .collectAsState(initial = emptyList())
 
+            val name = remember { mutableStateOf("") }
+            val region = remember { mutableStateOf("") }
+            val country = remember { mutableStateOf("") }
 
             if (dialogState.value) {
                 DialogSearch(dialogState, onSearch = { cityName ->
                     coroutineScope.launch {
                         val result = getLatLonFromLocationName(this@MainActivity, cityName)
                         Log.d("Retrofit", "result: $latitude, $longitude")
+
                         if (result == "Success find Lat,Lng") {
                             getResponse(
                                 latitude.toString(),
                                 longitude.toString(),
                                 daysList,
-                                currentDay
+                                currentDay,
+                                name,
+                                region,
+                                country
                             )
+                        }
+
+                        val newItem = DrawerItem(
+                            name = name.value,
+                            region = region.value,
+                            country = country.value
+                        )
+
+                        val isAlreadyExist = itemsList.any {
+                            it.name == newItem.name && it.region == newItem.region && it.country == newItem.country
+                        }
+                        if (!isAlreadyExist) {
+                            drawerItemRepository.insertItem(newItem)
                         }
                     }
                 })
@@ -125,7 +146,15 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(latitude, longitude) {
                 if (latitude != 0.0 && longitude != 0.0) {
-                    getResponse(latitude.toString(), longitude.toString(), daysList, currentDay)
+                    getResponse(
+                        latitude.toString(),
+                        longitude.toString(),
+                        daysList,
+                        currentDay,
+                        name,
+                        region,
+                        country
+                    )
                 }
             }
 
@@ -138,7 +167,26 @@ class MainActivity : ComponentActivity() {
                         contentDescription = "Weather background",
                         contentScale = ContentScale.FillBounds
                     )
-                    Drawer(itemList = itemsList) { openDrawer ->
+                    Drawer(
+                        itemList = itemsList,
+                        drawerItemRepository = drawerItemRepository,
+                        dialogState = dialogState,
+                        name = name,
+                        onClickCity = {
+                            coroutineScope.launch {
+                                getLatLonFromLocationName(this@MainActivity, name.value)
+                                getResponse(
+                                    latitude.toString(),
+                                    longitude.toString(),
+                                    daysList,
+                                    currentDay,
+                                    name,
+                                    region,
+                                    country
+                                )
+                            }
+                        }
+                    ) { openDrawer ->
                         Column(modifier = Modifier.fillMaxWidth()) {
                             MainCard(
                                 currentDay,
@@ -148,7 +196,10 @@ class MainActivity : ComponentActivity() {
                                             latitude.toString(),
                                             longitude.toString(),
                                             daysList,
-                                            currentDay
+                                            currentDay,
+                                            name,
+                                            region,
+                                            country
                                         )
                                     }
                                 },
@@ -237,13 +288,16 @@ suspend fun getResponse(
     latitude: String,
     longitude: String,
     daysList: MutableState<List<WeatherData>>,
-    currentDay: MutableState<WeatherData>
+    currentDay: MutableState<WeatherData>,
+    name: MutableState<String>,
+    region: MutableState<String>,
+    country: MutableState<String>
 ) {
     val q = "$latitude,$longitude"
     try {
         val response = WeatherApi.retrofitService.getData(q, Constance.API_KEY)
         Log.d("Retrofit", "Success: $response")
-        daysList.value = getDataByDays(response)
+        daysList.value = getDataByDays(response, name, region, country)
         currentDay.value = daysList.value[0]
 
     } catch (e: Exception) {
@@ -252,11 +306,21 @@ suspend fun getResponse(
 }
 
 
-fun getDataByDays(response: String): List<WeatherData> {
+fun getDataByDays(
+    response: String,
+    name: MutableState<String>,
+    region: MutableState<String>,
+    country: MutableState<String>
+): List<WeatherData> {
     if (response.isEmpty()) return listOf()
     val mainObject = JSONObject(response)
     val list = ArrayList<WeatherData>()
     val cityName = mainObject.getJSONObject("location").getString("name")
+
+    name.value = cityName
+    region.value = mainObject.getJSONObject("location").getString("region")
+    country.value = mainObject.getJSONObject("location").getString("country")
+
     val days = mainObject.getJSONObject("forecast").getJSONArray("forecastday")
     for (i in 0 until days.length()) {
         val item = days[i] as JSONObject
@@ -297,7 +361,10 @@ fun getDataByDays(response: String): List<WeatherData> {
 }
 
 
-suspend fun getLatLonFromLocationName(context: Context, locationName: String): String {
+suspend fun getLatLonFromLocationName(
+    context: Context,
+    locationName: String,
+): String {
     val coder = Geocoder(context)
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         suspendCancellableCoroutine { continuation ->
@@ -306,6 +373,7 @@ suspend fun getLatLonFromLocationName(context: Context, locationName: String): S
                     val address = addresses[0]
                     latitude = address.latitude
                     longitude = address.longitude
+
                     continuation.resume("Success find Lat,Lng")
                 } else {
                     continuation.resume("Fail to find Lat,Lng")
@@ -319,6 +387,7 @@ suspend fun getLatLonFromLocationName(context: Context, locationName: String): S
             if (!addresses.isNullOrEmpty()) {
                 latitude = addresses[0].latitude
                 longitude = addresses[0].longitude
+
                 "Success find Lat,Lng"
             } else {
                 "Fail to find Lat,Lng"
