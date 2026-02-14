@@ -41,6 +41,9 @@ import com.example.android.weatherapp.screens.DialogSearch
 import com.example.android.weatherapp.screens.HoursView
 import com.example.android.weatherapp.screens.MainCard
 import com.example.android.weatherapp.screens.getWeatherByHours
+import com.example.android.weatherapp.uiState.ErrorScreen
+import com.example.android.weatherapp.uiState.LoadingScreen
+import com.example.android.weatherapp.uiState.WeatherUiState
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -87,7 +90,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val coroutineScope = rememberCoroutineScope()
             val daysList = remember { mutableStateOf(listOf<WeatherData>()) }
+            val uiState = remember {mutableStateOf<WeatherUiState>(WeatherUiState.Loading)}
             val currentDay = remember {
+                //mutableStateOf<WeatherData>(null)
                 mutableStateOf(
                     WeatherData(
                         cityName = "",
@@ -124,7 +129,8 @@ class MainActivity : ComponentActivity() {
                                 currentDay,
                                 name,
                                 region,
-                                country
+                                country,
+                                uiState
                             )
                         }
 
@@ -153,7 +159,8 @@ class MainActivity : ComponentActivity() {
                         currentDay,
                         name,
                         region,
-                        country
+                        country,
+                        uiState
                     )
                 }
             }
@@ -167,31 +174,36 @@ class MainActivity : ComponentActivity() {
                         contentDescription = "Weather background",
                         contentScale = ContentScale.FillBounds
                     )
-                    Drawer(
-                        itemList = itemsList,
-                        drawerItemRepository = drawerItemRepository,
-                        dialogState = dialogState,
-                        name = name,
-                        onClickCity = {
-                            coroutineScope.launch {
-                                getLatLonFromLocationName(this@MainActivity, name.value)
-                                getResponse(
-                                    latitude.toString(),
-                                    longitude.toString(),
-                                    daysList,
-                                    currentDay,
-                                    name,
-                                    region,
-                                    country
-                                )
-                            }
+                    when (uiState.value) {
+                        is WeatherUiState.Loading -> {
+
+                            LoadingScreen()
                         }
-                    ) { openDrawer ->
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            MainCard(
-                                currentDay,
-                                onClickRefresh = {
+                        is WeatherUiState.Error -> {
+                            ErrorScreen(tryAgain = {
+                                coroutineScope.launch {
+                                    getResponse(
+                                        latitude.toString(),
+                                        longitude.toString(),
+                                        daysList,
+                                        currentDay,
+                                        name,
+                                        region,
+                                        country,
+                                        uiState
+                                    )
+                                }
+                            })
+                        }
+                        is WeatherUiState.Success -> {
+                            Drawer(
+                                itemList = itemsList,
+                                drawerItemRepository = drawerItemRepository,
+                                dialogState = dialogState,
+                                name = name,
+                                onClickCity = {
                                     coroutineScope.launch {
+                                        getLatLonFromLocationName(this@MainActivity, name.value)
                                         getResponse(
                                             latitude.toString(),
                                             longitude.toString(),
@@ -199,24 +211,46 @@ class MainActivity : ComponentActivity() {
                                             currentDay,
                                             name,
                                             region,
-                                            country
+                                            country,
+                                            uiState
                                         )
                                     }
-                                },
-                                onClickSearch = {
-                                    dialogState.value = true
-                                },
-                                onOpenDrawer = openDrawer
-                            )
-                            HoursView(
-                                list = getWeatherByHours(
-                                    currentDay.value.hours,
-                                    daysList.value
-                                )
-                            )
-                            DaysView(list = daysList.value)
+                                }
+                            ) { openDrawer ->
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    MainCard(
+                                        currentDay,
+                                        onClickRefresh = {
+                                            coroutineScope.launch {
+                                                getResponse(
+                                                    latitude.toString(),
+                                                    longitude.toString(),
+                                                    daysList,
+                                                    currentDay,
+                                                    name,
+                                                    region,
+                                                    country,
+                                                    uiState
+                                                )
+                                            }
+                                        },
+                                        onClickSearch = {
+                                            dialogState.value = true
+                                        },
+                                        onOpenDrawer = openDrawer
+                                    )
+                                    HoursView(
+                                        list = getWeatherByHours(
+                                            currentDay.value.hours,
+                                            daysList.value
+                                        )
+                                    )
+                                    DaysView(list = daysList.value)
+                                }
+                            }
                         }
                     }
+
                 }
             }
         }
@@ -291,16 +325,20 @@ suspend fun getResponse(
     currentDay: MutableState<WeatherData>,
     name: MutableState<String>,
     region: MutableState<String>,
-    country: MutableState<String>
+    country: MutableState<String>,
+    uiState: MutableState<WeatherUiState>
 ) {
+    uiState.value = WeatherUiState.Loading
     val q = "$latitude,$longitude"
     try {
         val response = WeatherApi.retrofitService.getData(q, Constance.API_KEY)
         Log.d("Retrofit", "Success: $response")
         daysList.value = getDataByDays(response, name, region, country)
         currentDay.value = daysList.value[0]
+        uiState.value = WeatherUiState.Success(daysList.value)
 
     } catch (e: Exception) {
+        uiState.value = WeatherUiState.Error
         Log.d("Retrofit", "Failed: ${e.message}")
     }
 }

@@ -1,7 +1,6 @@
 package com.example.android.weatherapp.drawer
 
-import android.content.ClipData
-import androidx.lifecycle.LiveData
+
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
