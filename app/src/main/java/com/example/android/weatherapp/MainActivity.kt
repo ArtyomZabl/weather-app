@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val coroutineScope = rememberCoroutineScope()
             val daysList = remember { mutableStateOf(listOf<WeatherData>()) }
-            val uiState = remember {mutableStateOf<WeatherUiState>(WeatherUiState.Loading)}
+            val uiState = remember { mutableStateOf<WeatherUiState>(WeatherUiState.Loading) }
             val currentDay = remember {
                 //mutableStateOf<WeatherData>(null)
                 mutableStateOf(
@@ -118,7 +118,14 @@ class MainActivity : ComponentActivity() {
             if (dialogState.value) {
                 DialogSearch(dialogState, onSearch = { cityName ->
                     coroutineScope.launch {
-                        val result = getLatLonFromLocationName(this@MainActivity, cityName)
+                        val result = getLatLonFromLocationName(
+                            this@MainActivity,
+                            cityName,
+                            getAddress = { address ->
+                                name.value = address.locality ?: address.subAdminArea ?: address.featureName
+                                region.value = address.adminArea
+                                country.value = address.countryName
+                            })
                         Log.d("Retrofit", "result: $latitude, $longitude")
 
                         if (result == "Success find Lat,Lng") {
@@ -127,9 +134,6 @@ class MainActivity : ComponentActivity() {
                                 longitude.toString(),
                                 daysList,
                                 currentDay,
-                                name,
-                                region,
-                                country,
                                 uiState
                             )
                         }
@@ -157,9 +161,6 @@ class MainActivity : ComponentActivity() {
                         longitude.toString(),
                         daysList,
                         currentDay,
-                        name,
-                        region,
-                        country,
                         uiState
                     )
                 }
@@ -179,6 +180,7 @@ class MainActivity : ComponentActivity() {
 
                             LoadingScreen()
                         }
+
                         is WeatherUiState.Error -> {
                             ErrorScreen(tryAgain = {
                                 coroutineScope.launch {
@@ -187,14 +189,12 @@ class MainActivity : ComponentActivity() {
                                         longitude.toString(),
                                         daysList,
                                         currentDay,
-                                        name,
-                                        region,
-                                        country,
                                         uiState
                                     )
                                 }
                             })
                         }
+
                         is WeatherUiState.Success -> {
                             Drawer(
                                 itemList = itemsList,
@@ -203,15 +203,15 @@ class MainActivity : ComponentActivity() {
                                 name = name,
                                 onClickCity = {
                                     coroutineScope.launch {
-                                        getLatLonFromLocationName(this@MainActivity, name.value)
+                                        getLatLonFromLocationName(
+                                            this@MainActivity,
+                                            name.value,
+                                            getAddress = { address -> })
                                         getResponse(
                                             latitude.toString(),
                                             longitude.toString(),
                                             daysList,
                                             currentDay,
-                                            name,
-                                            region,
-                                            country,
                                             uiState
                                         )
                                     }
@@ -227,9 +227,6 @@ class MainActivity : ComponentActivity() {
                                                     longitude.toString(),
                                                     daysList,
                                                     currentDay,
-                                                    name,
-                                                    region,
-                                                    country,
                                                     uiState
                                                 )
                                             }
@@ -323,9 +320,6 @@ suspend fun getResponse(
     longitude: String,
     daysList: MutableState<List<WeatherData>>,
     currentDay: MutableState<WeatherData>,
-    name: MutableState<String>,
-    region: MutableState<String>,
-    country: MutableState<String>,
     uiState: MutableState<WeatherUiState>
 ) {
     uiState.value = WeatherUiState.Loading
@@ -333,7 +327,7 @@ suspend fun getResponse(
     try {
         val response = WeatherApi.retrofitService.getData(q, Constance.API_KEY)
         Log.d("Retrofit", "Success: $response")
-        daysList.value = getDataByDays(response, name, region, country)
+        daysList.value = getDataByDays(response)
         currentDay.value = daysList.value[0]
         uiState.value = WeatherUiState.Success(daysList.value)
 
@@ -346,18 +340,11 @@ suspend fun getResponse(
 
 fun getDataByDays(
     response: String,
-    name: MutableState<String>,
-    region: MutableState<String>,
-    country: MutableState<String>
 ): List<WeatherData> {
     if (response.isEmpty()) return listOf()
     val mainObject = JSONObject(response)
     val list = ArrayList<WeatherData>()
     val cityName = mainObject.getJSONObject("location").getString("name")
-
-    name.value = cityName
-    region.value = mainObject.getJSONObject("location").getString("region")
-    country.value = mainObject.getJSONObject("location").getString("country")
 
     val days = mainObject.getJSONObject("forecast").getJSONArray("forecastday")
     for (i in 0 until days.length()) {
@@ -402,6 +389,7 @@ fun getDataByDays(
 suspend fun getLatLonFromLocationName(
     context: Context,
     locationName: String,
+    getAddress: (address: Address) -> Unit
 ): String {
     val coder = Geocoder(context)
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -426,6 +414,16 @@ suspend fun getLatLonFromLocationName(
                 latitude = addresses[0].latitude
                 longitude = addresses[0].longitude
 
+                val cityName =
+                    addresses[0].locality ?: addresses[0].subAdminArea ?: addresses[0].featureName
+
+                Log.d(
+                    "Address",
+                    "Город:$cityName, Регион:${addresses[0].adminArea}, Страна:${addresses[0].countryName} "
+                )
+
+                getAddress(addresses[0])
+
                 "Success find Lat,Lng"
             } else {
                 "Fail to find Lat,Lng"
@@ -434,4 +432,5 @@ suspend fun getLatLonFromLocationName(
             "Fail to find Lat,Lng"
         }
     }
+
 }
