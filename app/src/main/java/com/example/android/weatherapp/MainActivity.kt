@@ -1,11 +1,8 @@
 package com.example.android.weatherapp
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Address
-import android.location.Geocoder
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -37,7 +33,6 @@ import com.example.android.weatherapp.drawer.Drawer
 import com.example.android.weatherapp.drawer.DrawerDatabase
 import com.example.android.weatherapp.drawer.DrawerItem
 import com.example.android.weatherapp.drawer.DrawerItemRepository
-import com.example.android.weatherapp.network.WeatherApi
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.network.getResponse
 import com.example.android.weatherapp.network.getWeatherByHours
@@ -50,19 +45,8 @@ import com.example.android.weatherapp.uiState.LoadingScreen
 import com.example.android.weatherapp.uiState.WeatherUiState
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import org.json.JSONObject
-import retrofit2.Retrofit
-import retrofit2.converter.scalars.ScalarsConverterFactory
-import retrofit2.http.GET
-import retrofit2.http.Query
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import kotlin.coroutines.resume
 
 private var locationText by mutableStateOf("Нажмите кнопку для получения координат")
 private var latitude by mutableDoubleStateOf(0.0)

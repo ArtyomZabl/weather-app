@@ -1,7 +1,5 @@
 package com.example.android.weatherapp.screens
 
-
-import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -35,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,16 +40,6 @@ import coil.compose.AsyncImage
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.ui.theme.LightBlue
 import com.example.android.weatherapp.ui.theme.VeryLightBlue
-import org.json.JSONArray
-import org.json.JSONObject
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-
-@Composable
-fun MainScreen() {
-
-}
 
 @Composable
 fun MainCard(
