@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.android.weatherapp.drawer.Drawer
 import com.example.android.weatherapp.drawer.DrawerDatabase
 import com.example.android.weatherapp.drawer.DrawerItem
@@ -47,6 +49,8 @@ import com.example.android.weatherapp.uiState.WeatherUiState
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
@@ -59,11 +63,18 @@ import java.time.format.DateTimeFormatter
 import kotlin.coroutines.resume
 
 private var locationText by mutableStateOf("Нажмите кнопку для получения координат")
-private var latitude by mutableStateOf(0.0)
-private var longitude by mutableStateOf(0.0)
+private var latitude by mutableDoubleStateOf(0.0)
+private var longitude by mutableDoubleStateOf(0.0)
 
 class MainActivity : ComponentActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private val drawerItemRepository: DrawerItemRepository by lazy {
+        DrawerItemRepository(DrawerDatabase.getDatabase(applicationContext).drawerItemDao())
+    }
+
+    var starterName by mutableStateOf("")
+    var starterRegion by mutableStateOf("")
+    var starterCountry by mutableStateOf("")
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -71,7 +82,27 @@ class MainActivity : ComponentActivity() {
         if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         ) {
-            getLastLocation()
+            fusedLocationClient.getLastLocation(
+                context = this,
+                onSuccess = { lat, lon, address ->
+                    latitude = lat
+                    longitude = lon
+                    address?.let { address ->
+                        starterName =
+                            address.locality ?: address.subAdminArea ?: address.featureName
+                        starterRegion = address.adminArea
+                        starterCountry = address.countryName
+
+                        Log.d("StarterAddress", "locale:${address.locale}  ")
+                        Log.d("StarterAddress", "Город:$starterName, Регион:$starterRegion, Страна:$starterCountry")
+
+                        addNewLocation()
+                    }
+                },
+                onFailure = { error ->
+                    locationText = error
+                }
+            )
         } else {
             locationText = "Разрешение отклонено"
         }
@@ -80,11 +111,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
-        checkPermissionsAndGetLocation()
 
-        val drawerItemRepository: DrawerItemRepository by lazy {
-            DrawerItemRepository(DrawerDatabase.getDatabase(this).drawerItemDao())
-        }
+        checkPermissionsAndGetLocation(
+            addAddress = { address ->
+                starterName =
+                    address.locality ?: address.subAdminArea ?: address.featureName
+                starterRegion = address.adminArea
+                starterCountry = address.countryName
+
+                addNewLocation()
+            }
+        )
 
         enableEdgeToEdge()
         setContent {
@@ -111,9 +148,9 @@ class MainActivity : ComponentActivity() {
             val itemsList by drawerItemRepository.getAllItems()
                 .collectAsState(initial = emptyList())
 
-            val name = remember { mutableStateOf("") }
-            val region = remember { mutableStateOf("") }
-            val country = remember { mutableStateOf("") }
+            val name = remember { mutableStateOf(starterName) }
+            val region = remember { mutableStateOf(starterRegion) }
+            val country = remember { mutableStateOf(starterCountry) }
 
             if (dialogState.value) {
                 DialogSearch(dialogState, onSearch = { cityName ->
@@ -122,9 +159,13 @@ class MainActivity : ComponentActivity() {
                             this@MainActivity,
                             cityName,
                             getAddress = { address ->
-                                name.value = address.locality ?: address.subAdminArea ?: address.featureName
+                                name.value =
+                                    address.locality ?: address.subAdminArea ?: address.featureName
                                 region.value = address.adminArea
                                 country.value = address.countryName
+
+                                latitude = address.latitude
+                                longitude = address.longitude
                             })
                         Log.d("Retrofit", "result: $latitude, $longitude")
 
@@ -206,7 +247,10 @@ class MainActivity : ComponentActivity() {
                                         getLatLonFromLocationName(
                                             this@MainActivity,
                                             name.value,
-                                            getAddress = { address -> })
+                                            getAddress = { address ->
+                                                latitude = address.latitude
+                                                longitude = address.longitude
+                                            })
                                         getResponse(
                                             latitude.toString(),
                                             longitude.toString(),
@@ -253,13 +297,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun checkPermissionsAndGetLocation() {
+    private fun addNewLocation() {
+        lifecycleScope.launch {
+            val itemsList = drawerItemRepository.getAllItems().first()
+
+            val newItem = DrawerItem(
+                name = starterName,
+                region = starterRegion,
+                country = starterCountry
+            )
+
+            val isAlreadyExist = itemsList.any {
+                it.name == newItem.name && it.region == newItem.region && it.country == newItem.country
+            }
+            if (!isAlreadyExist) {
+                drawerItemRepository.insertItem(newItem)
+            }
+        }
+    }
+
+    fun checkPermissionsAndGetLocation(
+        addAddress: (address: Address) -> Unit,
+    ) {
         when {
             ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED -> {
-                getLastLocation()
+                fusedLocationClient.getLastLocation(
+                    context = this,
+                    onSuccess = { lat, lon, address ->
+                        latitude = lat
+                        longitude = lon
+                        address?.let { address ->
+                            addAddress(address)
+                        }
+                    },
+                    onFailure = { error ->
+                        locationText = error
+                    }
+                )
             }
 
             else -> {
@@ -270,25 +347,6 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
-        }
-    }
-
-    private fun getLastLocation() {
-        try {
-            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-                .addOnSuccessListener { location ->
-                    if (location != null) {
-                        latitude = location.latitude
-                        longitude = location.longitude
-                        locationText = "Данные получены!"
-                        Log.d("Retrofit", "Latitude: $latitude")
-                        Log.d("Retrofit", "Longitude: $longitude")
-                    } else {
-                        locationText = "Не удалось получить GPS данные"
-                    }
-                }
-        } catch (e: SecurityException) {
-            locationText = "Ошибка прав доступа"
         }
     }
 }
@@ -386,51 +444,4 @@ fun getDataByDays(
 }
 
 
-suspend fun getLatLonFromLocationName(
-    context: Context,
-    locationName: String,
-    getAddress: (address: Address) -> Unit
-): String {
-    val coder = Geocoder(context)
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        suspendCancellableCoroutine { continuation ->
-            coder.getFromLocationName(locationName, 1) { addresses ->
-                if (addresses.isNotEmpty()) {
-                    val address = addresses[0]
-                    latitude = address.latitude
-                    longitude = address.longitude
 
-                    continuation.resume("Success find Lat,Lng")
-                } else {
-                    continuation.resume("Fail to find Lat,Lng")
-                }
-            }
-        }
-    } else {
-        try {
-            @Suppress("DEPRECATION")
-            val addresses = coder.getFromLocationName(locationName, 1)
-            if (!addresses.isNullOrEmpty()) {
-                latitude = addresses[0].latitude
-                longitude = addresses[0].longitude
-
-                val cityName =
-                    addresses[0].locality ?: addresses[0].subAdminArea ?: addresses[0].featureName
-
-                Log.d(
-                    "Address",
-                    "Город:$cityName, Регион:${addresses[0].adminArea}, Страна:${addresses[0].countryName} "
-                )
-
-                getAddress(addresses[0])
-
-                "Success find Lat,Lng"
-            } else {
-                "Fail to find Lat,Lng"
-            }
-        } catch (e: Exception) {
-            "Fail to find Lat,Lng"
-        }
-    }
-
-}
