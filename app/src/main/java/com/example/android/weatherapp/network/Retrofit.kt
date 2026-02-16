@@ -3,7 +3,6 @@ package com.example.android.weatherapp.network
 import android.util.Log
 import androidx.compose.runtime.MutableState
 import com.example.android.weatherapp.Constance
-import com.example.android.weatherapp.getDataByDays
 import com.example.android.weatherapp.uiState.WeatherUiState
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory

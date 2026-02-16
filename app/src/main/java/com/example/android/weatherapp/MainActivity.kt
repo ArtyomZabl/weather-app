@@ -40,11 +40,11 @@ import com.example.android.weatherapp.drawer.DrawerItemRepository
 import com.example.android.weatherapp.network.WeatherApi
 import com.example.android.weatherapp.network.WeatherData
 import com.example.android.weatherapp.network.getResponse
+import com.example.android.weatherapp.network.getWeatherByHours
 import com.example.android.weatherapp.screens.DaysView
 import com.example.android.weatherapp.screens.DialogSearch
 import com.example.android.weatherapp.screens.HoursView
 import com.example.android.weatherapp.screens.MainCard
-import com.example.android.weatherapp.screens.getWeatherByHours
 import com.example.android.weatherapp.uiState.ErrorScreen
 import com.example.android.weatherapp.uiState.LoadingScreen
 import com.example.android.weatherapp.uiState.WeatherUiState
@@ -284,8 +284,8 @@ class MainActivity : ComponentActivity() {
                                     )
                                     HoursView(
                                         list = getWeatherByHours(
-                                            currentDay.value.hours,
-                                            daysList.value
+                                            listHoursOfFirstDay = currentDay.value.hours,
+                                            listHoursOfSecondDay = daysList.value
                                         )
                                     )
                                     DaysView(list = daysList.value)
@@ -353,53 +353,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
-fun getDataByDays(
-    response: String,
-): List<WeatherData> {
-    if (response.isEmpty()) return listOf()
-    val mainObject = JSONObject(response)
-    val list = ArrayList<WeatherData>()
-    val cityName = mainObject.getJSONObject("location").getString("name")
-
-    val days = mainObject.getJSONObject("forecast").getJSONArray("forecastday")
-    for (i in 0 until days.length()) {
-        val item = days[i] as JSONObject
-
-        val date = LocalDate.parse(item.getString("date"))
-            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-
-        list.add(
-            WeatherData(
-                cityName = cityName,
-                time = "",
-                currentTemp = "",
-                condition = item.getJSONObject("day").getJSONObject("condition")
-                    .getString("text"),
-                icon = item.getJSONObject("day").getJSONObject("condition").getString("icon"),
-                date = date,
-                maxTemp = item.getJSONObject("day").getString("maxtemp_c").toFloat().toInt()
-                    .toString(),
-                minTemp = item.getJSONObject("day").getString("mintemp_c").toFloat().toInt()
-                    .toString(),
-                hours = item.getJSONArray("hour").toString()
-            ),
-        )
-    }
-
-    val dateTime = mainObject.getJSONObject("current").getString("last_updated").split(" ")
-    val date = LocalDate.parse(dateTime[0]).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-    val time = dateTime[1]
-
-    list[0] = list[0].copy(
-        time = time,
-        date = date,
-        currentTemp = mainObject.getJSONObject("current").getString("temp_c").toFloat().toInt()
-            .toString() + "º"
-    )
-
-    return list
-}
 
 
 
