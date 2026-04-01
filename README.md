@@ -36,7 +36,7 @@ The app was created to practice Jetpack Compose, working with REST APIs, and han
 
 ## APK
 
-Coming soon
+[![Download](https://img.shields.io/badge/Download-APK-green)](https://github.com/ArtyomZabl/weather-app/releases)
 
 ---
 
@@ -45,7 +45,7 @@ Coming soon
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/your-username/WeatherApp.git
+git clone https://github.com/ArtyomZabl/weather-app.git
 ```
 
 2. Open the project in **Android Studio**
